@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fotboll Elo & Kaos-modell</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
+        h1, h2 { color: #111; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
+        button { background: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #218838; }
+        .btn-secondary { background: #007bff; }
+        .btn-secondary:hover { background: #0056b3; }
+        .team-box { display: flex; gap: 20px; }
+        .team { flex: 1; background: #e9ecef; padding: 15px; border-radius: 6px; }
+        ul { padding-left: 20px; }
+        .result-btns { display: flex; gap: 10px; margin-top: 15px; }
+        .result-btns button { flex: 1; }
+    </style>
+</head>
+<body>
+
+    <h1>Fotboll Elo Tracker</h1>
+
+    <!-- 1. Hantera Spelare -->
+    <div class="card">
+        <h2>1. Lägg till spelare</h2>
+        <input type="text" id="playerName" placeholder="Spelarens namn...">
+        <button onclick="addPlayer()">Lägg till spelare</button>
+        <h3>Aktiva spelare i truppen:</h3>
+        <ul id="playerList"></ul>
+    </div>
+
+    <!-- 2. Matchinställningar -->
+    <div class="card">
+        <h2>2. Starta match</h2>
+        <label>Välj Kategori:</label>
+        <select id="categorySelect">
+            <option value="elo_1v1">1. Rå 1v1 (Målzon)</option>
+            <option value="elo_liten">2. Liten yta 2v2-4v4 (Målzon)</option>
+            <option value="elo_medel_zon">3. Medelyta 5v5-7v7 (Målzon)</option>
+            <option value="elo_medel_mal">4. Medelyta 5v5-7v7 (11-mannamål)</option>
+            <option value="elo_stor">5. Stor yta 8v8-10v10 (11-mannamål)</option>
+        </select>
+        <button class="btn-secondary" onclick="randomizeTeams()">Slumpa lag</button>
+
+        <div class="team-box" style="margin-top: 15px;">
+            <div class="team">
+                <h3>Lag A</h3>
+                <ul id="teamAList">Klicka på "Slumpa lag"</ul>
+            </div>
+            <div class="team">
+                <h3>Lag B</h3>
+                <ul id="teamBList">Klicka på "Slumpa lag"</ul>
+            </div>
+        </div>
+
+        <div class="result-btns">
+            <button style="background:#007bff;" onclick="recordResult('A')">Lag A Vann</button>
+            <button style="background:#6c757d;" onclick="recordResult('Oavgjort')">Oavgjort</button>
+            <button style="background:#dc3545;" onclick="recordResult('B')">Lag B Vann</button>
+        </div>
+    </div>
+
+    <!-- 3. Topplista -->
+    <div class="card">
+        <h2>3. Elo-Topplista</h2>
+        <button onclick="renderLeaderboard()">Uppdatera tabell</button>
+        <ul id="leaderboard" style="margin-top: 10px;"></ul>
+    </div>
+
+<script>
+    // Lokal databas i webbläsaren
+    let players = JSON.parse(localStorage.getItem('football_players')) || [];
+    let currentTeamA = [];
+    let currentTeamB = [];
+
+    function saveToStorage() {
+        localStorage.setItem('football_players', JSON.stringify(players));
+    }
+
+    function addPlayer() {
+        const nameInput = document.getElementById('playerName');
+        const name = nameInput.value.trim();
+        if(!name) return;
+
+        players.push({
+            name: name,
+            elo_1v1: 1000,
+            elo_liten: 1000,
+            elo_medel_zon: 1000,
+            elo_medel_mal: 1000,
+            elo_stor: 1000
+        });
+
+        nameInput.value = '';
+        saveToStorage();
+        updateUI();
+    }
+
+    function updateUI() {
+        const list = document.getElementById('playerList');
+        list.innerHTML = '';
+        players.forEach(p => {
+            let li = document.createElement('li');
+            li.textContent = p.name;
+            list.appendChild(li);
+        });
+        renderLeaderboard();
+    }
+
+    function randomizeTeams() {
+        if(players.length < 2) {
+            alert("Lägg till minst 2 spelare först!");
+            return;
+        }
+        // Blanda spelare kopia
+        let shuffled = [...players].sort(() => 0.5 - Math.random());
+        let mid = Math.ceil(shuffled.length / 2);
+        
+        currentTeamA = shuffled.slice(0, mid);
+        currentTeamB = shuffled.slice(mid);
+
+        document.getElementById('teamAList').innerHTML = currentTeamA.map(p => `<li>${p.name} (${p.elo_1v1})</li>`).join('');
+        document.getElementById('teamBList').innerHTML = currentTeamB.map(p => `<li>${p.name} (${p.elo_1v1})</li>`).join('');
+    }
+
+    function recordResult(result) {
+        if(currentTeamA.length === 0 || currentTeamB.length === 0) {
+            alert("Slumpa lag först!");
+            return;
+        }
+
+        const category = document.getElementById('categorySelect').value;
+
+        // Hämta Elo för respektive lag i vald kategori
+        let eloA = currentTeamA.map(p => p[category]);
+        let eloB = currentTeamB.map(p => p[category]);
+
+        const snittA = eloA.reduce((a,b)=>a+b,0) / eloA.length;
+        const snittB = eloB.reduce((a,b)=>a+b,0) / eloB.length;
+
+        const forvantatA = 1 / (1 + Math.pow(10, (snittB - snittA) / 400));
+        const forvantatB = 1 / (1 + Math.pow(10, (snittA - snittB) / 400));
+
+        let utfallA = result === 'A' ? 1 : (result === 'Oavgjort' ? 0.5 : 0);
+        let utfallB = result === 'B' ? 1 : (result === 'Oavgjort' ? 0.5 : 0);
+
+        const kFaktor = 20;
+        const forandringA = Math.round(kFaktor * (utfallA - forvantatA));
+        const forandringB = Math.round(kFaktor * (utfallB - forvantatB));
+
+        // Uppdatera spelare
+        currentTeamA.forEach(p => {
+            let playerRef = players.find(x => x.name === p.name);
+            playerRef[category] += forandringA;
+        });
+
+        currentTeamB.forEach(p => {
+            let playerRef = players.find(x => x.name === p.name);
+            playerRef[category] += forandringB;
+        });
+
+        saveToStorage();
+        alert(`Match sparad! Lag A ändring: ${forandringA > 0 ? '+' : ''}${forandringA}, Lag B ändring: ${forandringB > 0 ? '+' : ''}${forandringB}`);
+        randomizeTeams(); // Slumpa nästa
+    }
+
+    function renderLeaderboard() {
+        const category = document.getElementById('categorySelect').value;
+        const lb = document.getElementById('leaderboard');
+        lb.innerHTML = '';
+        
+        // Sortera efter vald kategori
+        let sorted = [...players].sort((a,b) => b[category] - a[category]);
+        
+        sorted.forEach((p, index) => {
+            let li = document.createElement('li');
+            li.textContent = `${index + 1}. ${p.name} - ${p.p?.[category] || p[category]} Elo`;
+            lb.appendChild(li);
+        });
+    }
+
+    // Init vid laddning
+    updateUI();
+</script>
+
+</body>
+</html>
