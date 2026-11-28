@@ -15,9 +15,11 @@
         .btn-danger:hover { background: #c82333; }
         .btn-secondary { background: #007bff; }
         .btn-secondary:hover { background: #0056b3; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-warning:hover { background: #e0a800; }
         
-        .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; }
-        .nav-bar button { flex: 1; background: #6c757d; }
+        .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .nav-bar button { flex: 1; background: #6c757d; min-width: 140px; }
         .nav-bar button.active { background: #007bff; }
 
         .view-section { display: none; }
@@ -38,6 +40,9 @@
         .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px; }
         .leaderboard-box { background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #ddd; }
         .leaderboard-box h3 { font-size: 16px; margin-top: 0; border-bottom: 2px solid #007bff; padding-bottom: 5px; }
+        
+        .profile-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .stat-box { background: #e9ecef; padding: 10px; border-radius: 6px; text-align: center; }
     </style>
 </head>
 <body>
@@ -47,29 +52,28 @@
     <!-- Navigering mellan sidor -->
     <div class="nav-bar">
         <button id="navTraning" class="active" onclick="switchView('traning')">Träning & Matcher</button>
-        <button id="navTopplistor" onclick="switchView('topplistor')">Topplistor (Alla 5)</button>
+        <button id="navTopplistor" onclick="switchView('topplistor')">Topplistor</button>
+        <button id="navProfil" onclick="switchView('profil')">Spelarprofil</button>
+        <button id="navData" onclick="switchView('data')">Backup & Data</button>
     </div>
 
     <!-- SIDA 1: TRÄNING & MATCHER -->
     <div id="viewTraning" class="view-section active">
-        <!-- 1. Trupphantering -->
         <div class="card">
             <h2>1. Trupphantering</h2>
             <input type="text" id="playerName" placeholder="Ny spelare (t.ex. Sebastian eller Sebastian M)...">
             <button onclick="addPlayer()">Lägg till i truppen</button>
-            <p style="font-size: 13px; color: #666; margin-top: 5px;">* Om en tidigare borttagen spelare läggs till igen (oavsett stora/små bokstäver) återställs deras gamla Elo-poäng.</p>
+            <p style="font-size: 13px; color: #666; margin-top: 5px;">* Skiftlägesokänsligt. Återaktiverar gamla spelare med sparad Elo.</p>
             <h3>Aktiva spelare i truppen:</h3>
             <ul id="rosterList"></ul>
         </div>
 
-        <!-- 2. Dagens Närvaro -->
         <div class="card">
             <h2>2. Dagens Närvaro</h2>
             <p>Bocka i vilka spelare som är med och tränar idag:</p>
             <div id="attendanceList"></div>
         </div>
 
-        <!-- 3. Parallella Matcher med Rättvis Kö -->
         <div class="card">
             <h2>3. Matchgenerator</h2>
             <label>Välj Kategori & Spelform:</label>
@@ -99,6 +103,7 @@
                 </optgroup>
             </select>
             <button class="btn-secondary" onclick="generateAllMatches()">Slumpa fram omgångens matcher</button>
+            <button class="btn-warning" id="undoBtn" onclick="undoLastMatch()" style="display:none; margin-top:10px;">↩ Ångra senaste matchresultatet</button>
 
             <div id="benchedContainer" style="margin-top: 15px;"></div>
             <div id="activeMatchesContainer" style="margin-top: 10px;">
@@ -111,7 +116,7 @@
     <div id="viewTopplistor" class="view-section">
         <div class="card">
             <h2>Alla 5 Elo-Kategorier</h2>
-            <p>Rankingen uppdateras automatiskt efter varje match. Visar aktiva spelare i truppen.</p>
+            <p>Visar Elo och antal spelade matcher per kategori.</p>
             <button class="btn-secondary" onclick="renderAllLeaderboards()" style="margin-bottom: 15px;">Uppdatera listor</button>
             
             <div class="leaderboard-grid">
@@ -120,11 +125,11 @@
                     <ul id="lb_elo_1v1"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>2. Liten yta 2v2–4v4 (Målzon)</h3>
+                    <h3>2. Liten yta 2v2–4v4</h3>
                     <ul id="lb_elo_liten"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>3. Medelyta 5v5–7v7 (Målzon)</h3>
+                    <h3>3. Medelyta 5v5–7v7 (Zon)</h3>
                     <ul id="lb_elo_medel_zon"></ul>
                 </div>
                 <div class="leaderboard-box">
@@ -132,71 +137,128 @@
                     <ul id="lb_elo_medel_mal"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>5. Stor yta 8v8–10v10 (Mål)</h3>
+                    <h3>5. Stor yta 8v8–10v10</h3>
                     <ul id="lb_elo_stor"></ul>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- SIDA 3: SPELARPROFIL -->
+    <div id="viewProfil" class="view-section">
+        <div class="card">
+            <h2>Spelarprofil & Komplexitets-kurva</h2>
+            <label>Välj spelare:</label>
+            <select id="playerProfileSelect" onchange="renderPlayerProfile()">
+                <option value="">-- Välj spelare --</option>
+            </select>
+
+            <div id="playerProfileContent" style="margin-top: 20px; display: none;">
+                <h3 id="profileNameTitle"></h3>
+                <div class="profile-stats">
+                    <div class="stat-box">
+                        <strong>1v1 (Målzon)</strong>
+                        <p id="stat_1v1" style="font-size: 20px; margin: 5px 0;"></p>
+                        <small id="matches_1v1"></small>
+                    </div>
+                    <div class="stat-box">
+                        <strong>Liten yta (2v2-4v4)</strong>
+                        <p id="stat_liten" style="font-size: 20px; margin: 5px 0;"></p>
+                        <small id="matches_liten"></small>
+                    </div>
+                    <div class="stat-box">
+                        <strong>Medelyta (Zon)</strong>
+                        <p id="stat_medel_zon" style="font-size: 20px; margin: 5px 0;"></p>
+                        <small id="matches_medel_zon"></small>
+                    </div>
+                    <div class="stat-box">
+                        <strong>Medelyta (Mål)</strong>
+                        <p id="stat_medel_mal" style="font-size: 20px; margin: 5px 0;"></p>
+                        <small id="matches_medel_mal"></small>
+                    </div>
+                </div>
+                <div class="stat-box" style="margin-top: 10px;">
+                    <strong>Stor yta (8v8-10v10)</strong>
+                    <p id="stat_stor" style="font-size: 20px; margin: 5px 0;"></p>
+                    <small id="matches_stor"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDA 4: BACKUP & DATA -->
+    <div id="viewData" class="view-section">
+        <div class="card">
+            <h2>Backup & Datahantering</h2>
+            <p>Exportera din data som en fil så att du sparar den säkert, eller importera en tidigare sparad fil.</p>
+            <button class="btn-secondary" onclick="exportData()" style="margin-bottom: 15px;">Exportera Backup (JSON)</button>
+            
+            <hr style="margin: 20px 0; border:0; border-top:1px solid #ddd;">
+            
+            <label>Importera Backup:</label>
+            <input type="file" id="importFile" accept=".json" onchange="importData(event)">
+        </div>
+    </div>
+
 <script>
-    // Ladda spelardatabas. Äldre sparade spelare utan 'active'-flagga sätts automatiskt till active: true
     let players = JSON.parse(localStorage.getItem('football_players')) || [];
-    players.forEach(p => { if (p.active === undefined) p.active = true; });
+    players.forEach(p => { 
+        if (p.active === undefined) p.active = true;
+        // Säkerställ att matchräknare finns
+        if (!p.matches_1v1) p.matches_1v1 = 0;
+        if (!p.matches_liten) p.matches_liten = 0;
+        if (!p.matches_medel_zon) p.matches_medel_zon = 0;
+        if (!p.matches_medel_mal) p.matches_medel_mal = 0;
+        if (!p.matches_stor) p.matches_stor = 0;
+    });
 
     let currentMatches = []; 
     let benchedPlayers = []; 
-    let sitOutQueue = [];    
+    let sitOutQueue = []; 
+    let lastStateBackup = null; // För ångra-funktionen
 
     function saveToStorage() {
         localStorage.setItem('football_players', JSON.stringify(players));
     }
 
     function switchView(viewName) {
-        document.getElementById('viewTraning').classList.remove('active');
-        document.getElementById('viewTopplistor').classList.remove('active');
-        document.getElementById('navTraning').classList.remove('active');
-        document.getElementById('navTopplistor').classList.remove('active');
+        ['Traning', 'Topplistor', 'Profil', 'Data'].forEach(v => {
+            document.getElementById('view' + v).classList.remove('active');
+            document.getElementById('nav' + v).classList.remove('active');
+        });
 
-        if(viewName === 'traning') {
-            document.getElementById('viewTraning').classList.add('active');
-            document.getElementById('navTraning').classList.add('active');
-        } else {
-            document.getElementById('viewTopplistor').classList.add('active');
-            document.getElementById('navTopplistor').classList.add('active');
-            renderAllLeaderboards();
-        }
+        document.getElementById('view' + viewName.charAt(0).toUpperCase() + viewName.slice(1)).classList.add('active');
+        document.getElementById('nav' + viewName.charAt(0).toUpperCase() + viewName.slice(1)).classList.add('active');
+
+        if(viewName === 'topplistor') renderAllLeaderboards();
+        if(viewName === 'profil') updateProfileDropdown();
     }
 
     function addPlayer() {
         const nameInput = document.getElementById('playerName');
-        // Städa bort dubbla mellanslag och trimma
         const rawName = nameInput.value.trim().replace(/\s+/g, ' ');
         if(!rawName) return;
 
-        // Sök skiftlägesokänsligt i hela historiken (både aktiva och borttagna)
         const existingPlayer = players.find(p => p.name.toLowerCase() === rawName.toLowerCase());
 
         if(existingPlayer) {
             if(existingPlayer.active) {
-                alert(`"${existingPlayer.name}" finns redan i den aktiva truppen! Lägg till en initial (t.ex. "${rawName} M") om det är en ny person.`);
+                alert(`"${existingPlayer.name}" finns redan i den aktiva truppen!`);
                 return;
             } else {
-                // Återaktivera spelaren med deras gamla Elo intakt
                 existingPlayer.active = true;
-                existingPlayer.name = rawName; // Uppdatera eventuellt skiftläge till det senast inskrivna
+                existingPlayer.name = rawName;
                 alert(`Välkommen tillbaka ${existingPlayer.name}! Tidigare Elo-poäng har återställts.`);
             }
         } else {
-            // Skapa helt ny spelare
             players.push({
                 name: rawName,
                 active: true,
-                elo_1v1: 1000,
-                elo_liten: 1000,
-                elo_medel_zon: 1000,
-                elo_medel_mal: 1000,
-                elo_stor: 1000
+                elo_1v1: 1000, matches_1v1: 0,
+                elo_liten: 1000, matches_liten: 0,
+                elo_medel_zon: 1000, matches_medel_zon: 0,
+                elo_medel_mal: 1000, matches_medel_mal: 0,
+                elo_stor: 1000, matches_stor: 0
             });
         }
 
@@ -206,11 +268,9 @@
     }
 
     function removePlayer(name) {
-        if(confirm(`Vill du ta bort ${name} från den aktiva truppen? (Deras Elo sparas i bakgrunden om de läggs till igen).`)) {
+        if(confirm(`Vill du ta bort ${name} från den aktiva truppen?`)) {
             const playerRef = players.find(p => p.name.toLowerCase() === name.toLowerCase());
-            if(playerRef) {
-                playerRef.active = false; // Dölj från truppen, men radera inte datan
-            }
+            if(playerRef) playerRef.active = false;
             sitOutQueue = sitOutQueue.filter(n => n.toLowerCase() !== name.toLowerCase());
             saveToStorage();
             updateUI();
@@ -301,7 +361,7 @@
         if(benchedPlayers.length > 0) {
             benchedContainer.innerHTML = `
                 <div class="benched-box">
-                    <strong>Vilar denna omgång (står i kö till nästa):</strong> ${benchedPlayers.join(', ')}
+                    <strong>Vilar denna omgång:</strong> ${benchedPlayers.join(', ')}
                 </div>
             `;
         }
@@ -342,8 +402,13 @@
     }
 
     function recordMatchResult(matchIndex, result) {
+        // Spara backup för ångra-funktion innan förändring sker
+        lastStateBackup = JSON.parse(JSON.stringify(players));
+        document.getElementById('undoBtn').style.display = 'block';
+
         const match = currentMatches[matchIndex];
         const category = document.getElementById('categorySelect').value;
+        const matchCountKey = 'matches_' + category.replace('elo_', '');
 
         let eloA = match.teamA.map(p => p[category]);
         let eloB = match.teamB.map(p => p[category]);
@@ -364,30 +429,47 @@
         match.teamA.forEach(p => {
             let playerRef = players.find(x => x.name === p.name);
             playerRef[category] += forandringA;
+            playerRef[matchCountKey] = (playerRef[matchCountKey] || 0) + 1;
         });
 
         match.teamB.forEach(p => {
             let playerRef = players.find(x => x.name === p.name);
             playerRef[category] += forandringB;
+            playerRef[matchCountKey] = (playerRef[matchCountKey] || 0) + 1;
         });
 
         saveToStorage();
-        
         currentMatches.splice(matchIndex, 1);
         renderMatches();
         
         alert("Matchresultat sparat och Elo uppdaterat!");
     }
 
+    function undoLastMatch() {
+        if (!lastStateBackup) return;
+        players = lastStateBackup;
+        lastStateBackup = null;
+        saveToStorage();
+        document.getElementById('undoBtn').style.display = 'none';
+        alert("Senaste matchen ångrades!");
+        renderMatches();
+    }
+
     function renderAllLeaderboards() {
-        const categories = ['elo_1v1', 'elo_liten', 'elo_medel_zon', 'elo_medel_mal', 'elo_stor'];
+        const categories = [
+            { key: 'elo_1v1', mKey: 'matches_1v1' },
+            { key: 'elo_liten', mKey: 'matches_liten' },
+            { key: 'elo_medel_zon', mKey: 'matches_medel_zon' },
+            { key: 'elo_medel_mal', mKey: 'matches_medel_mal' },
+            { key: 'elo_stor', mKey: 'matches_stor' }
+        ];
         const activePlayers = players.filter(p => p.active);
 
         categories.forEach(cat => {
-            const lb = document.getElementById(`lb_${cat}`);
+            const lb = document.getElementById(`lb_${cat.key}`);
             lb.innerHTML = '';
             
-            let sorted = [...activePlayers].sort((a,b) => b[cat] - a[cat]);
+            let sorted = [...activePlayers].sort((a,b) => b[cat.key] - a[cat.key]);
             
             if(sorted.length === 0) {
                 lb.innerHTML = '<li>Inga aktiva spelare än</li>';
@@ -396,10 +478,86 @@
 
             sorted.forEach((p, index) => {
                 let li = document.createElement('li');
-                li.innerHTML = `<span>${index + 1}. ${p.name}</span> <strong>${p[cat]} Elo</strong>`;
+                let matchesCount = p[cat.mKey] || 0;
+                li.innerHTML = `<span>${index + 1}. ${p.name}</span> <strong>${p[cat.key]} Elo <small>(${matchesCount} m)</small></strong>`;
                 lb.appendChild(li);
             });
         });
+    }
+
+    function updateProfileDropdown() {
+        const select = document.getElementById('playerProfileSelect');
+        select.innerHTML = '<option value="">-- Välj spelare --</option>';
+        players.filter(p => p.active).forEach(p => {
+            let opt = document.createElement('option');
+            opt.value = p.name;
+            opt.textContent = p.name;
+            select.appendChild(opt);
+        });
+    }
+
+    function renderPlayerProfile() {
+        const name = document.getElementById('playerProfileSelect').value;
+        const contentDiv = document.getElementById('playerProfileContent');
+        if(!name) {
+            contentDiv.style.display = 'none';
+            return;
+        }
+
+        const p = players.find(x => x.name === name);
+        if(!p) return;
+
+        document.getElementById('profileNameTitle').textContent = p.name;
+        
+        document.getElementById('stat_1v1').textContent = p.elo_1v1 + ' Elo';
+        document.getElementById('matches_1v1').textContent = (p.matches_1v1 || 0) + ' matcher spelade';
+
+        document.getElementById('stat_liten').textContent = p.elo_liten + ' Elo';
+        document.getElementById('matches_liten').textContent = (p.matches_liten || 0) + ' matcher spelade';
+
+        document.getElementById('stat_medel_zon').textContent = p.elo_medel_zon + ' Elo';
+        document.getElementById('matches_medel_zon').textContent = (p.matches_medel_zon || 0) + ' matcher spelade';
+
+        document.getElementById('stat_medel_mal').textContent = p.elo_medel_mal + ' Elo';
+        document.getElementById('matches_medel_mal').textContent = (p.matches_medel_mal || 0) + ' matcher spelade';
+
+        document.getElementById('stat_stor').textContent = p.elo_stor + ' Elo';
+        document.getElementById('matches_stor').textContent = (p.matches_stor || 0) + ' matcher spelade';
+
+        contentDiv.style.display = 'block';
+    }
+
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(players, null, 2));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", "fotboll_elo_backup.json");
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function importData(event) {
+        const file = event.target.files[0];
+        if(!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(Array.isArray(imported)) {
+                    players = imported;
+                    saveToStorage();
+                    updateUI();
+                    alert("Backup importerad utan problem!");
+                } else {
+                    alert("Felaktigt filformat.");
+                }
+            } catch(err) {
+                alert("Kunde inte läsa JSON-filen.");
+            }
+        };
+        reader.readAsText(file);
     }
 
     updateUI();
