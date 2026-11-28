@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fotboll Elo & Kaos-modell</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 950px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
         h1, h2, h3 { color: #111; }
         .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
@@ -16,7 +16,6 @@
         .btn-secondary { background: #007bff; }
         .btn-secondary:hover { background: #0056b3; }
         
-        /* Navigeringsknappar för sidor */
         .nav-bar { display: flex; gap: 10px; margin-bottom: 20px; }
         .nav-bar button { flex: 1; background: #6c757d; }
         .nav-bar button.active { background: #007bff; }
@@ -36,8 +35,7 @@
         li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
         .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; width: auto; }
 
-        /* Grid för att visa alla 5 topplistor snyggt */
-        .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
+        .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px; }
         .leaderboard-box { background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #ddd; }
         .leaderboard-box h3 { font-size: 16px; margin-top: 0; border-bottom: 2px solid #007bff; padding-bottom: 5px; }
     </style>
@@ -57,9 +55,10 @@
         <!-- 1. Trupphantering -->
         <div class="card">
             <h2>1. Trupphantering</h2>
-            <input type="text" id="playerName" placeholder="Ny spelare (namn)...">
+            <input type="text" id="playerName" placeholder="Ny spelare (t.ex. Sebastian eller Sebastian M)...">
             <button onclick="addPlayer()">Lägg till i truppen</button>
-            <h3>Alla spelare i truppen:</h3>
+            <p style="font-size: 13px; color: #666; margin-top: 5px;">* Om en tidigare borttagen spelare läggs till igen (oavsett stora/små bokstäver) återställs deras gamla Elo-poäng.</p>
+            <h3>Aktiva spelare i truppen:</h3>
             <ul id="rosterList"></ul>
         </div>
 
@@ -73,13 +72,31 @@
         <!-- 3. Parallella Matcher med Rättvis Kö -->
         <div class="card">
             <h2>3. Matchgenerator</h2>
-            <label>Välj Kategori / Spelform:</label>
+            <label>Välj Kategori & Spelform:</label>
             <select id="categorySelect">
-                <option value="elo_1v1" data-sperlag="1">1. Rå 1v1 (1 spelare per lag)</option>
-                <option value="elo_liten" data-sperlag="2">2. Liten yta 2v2 (2 spelare per lag)</option>
-                <option value="elo_medel_zon" data-sperlag="5">3. Medelyta 5v5 - Målzon (5 spelare per lag)</option>
-                <option value="elo_medel_mal" data-sperlag="7">4. Medelyta 7v7 - Mål (7 spelare per lag)</option>
-                <option value="elo_stor" data-sperlag="8">5. Stor yta 8v8 - Mål (8 spelare per lag)</option>
+                <optgroup label="Kategori 1: Rå 1v1">
+                    <option value="elo_1v1" data-sperlag="1">1v1 (Målzon)</option>
+                </optgroup>
+                <optgroup label="Kategori 2: Liten yta (Målzon)">
+                    <option value="elo_liten" data-sperlag="2">2v2 - Liten yta (Målzon)</option>
+                    <option value="elo_liten" data-sperlag="3">3v3 - Liten yta (Målzon)</option>
+                    <option value="elo_liten" data-sperlag="4">4v4 - Liten yta (Målzon)</option>
+                </optgroup>
+                <optgroup label="Kategori 3: Medelyta (Målzon)">
+                    <option value="elo_medel_zon" data-sperlag="5">5v5 - Medelyta (Målzon)</option>
+                    <option value="elo_medel_zon" data-sperlag="6">6v6 - Medelyta (Målzon)</option>
+                    <option value="elo_medel_zon" data-sperlag="7">7v7 - Medelyta (Målzon)</option>
+                </optgroup>
+                <optgroup label="Kategori 4: Medelyta (Mål)">
+                    <option value="elo_medel_mal" data-sperlag="5">5v5 - Medelyta (11-mannamål)</option>
+                    <option value="elo_medel_mal" data-sperlag="6">6v6 - Medelyta (11-mannamål)</option>
+                    <option value="elo_medel_mal" data-sperlag="7">7v7 - Medelyta (11-mannamål)</option>
+                </optgroup>
+                <optgroup label="Kategori 5: Stor yta (Mål)">
+                    <option value="elo_stor" data-sperlag="8">8v8 - Stor yta (11-mannamål)</option>
+                    <option value="elo_stor" data-sperlag="9">9v9 - Stor yta (11-mannamål)</option>
+                    <option value="elo_stor" data-sperlag="10">10v10 - Stor yta (11-mannamål)</option>
+                </optgroup>
             </select>
             <button class="btn-secondary" onclick="generateAllMatches()">Slumpa fram omgångens matcher</button>
 
@@ -94,7 +111,7 @@
     <div id="viewTopplistor" class="view-section">
         <div class="card">
             <h2>Alla 5 Elo-Kategorier</h2>
-            <p>Här ser du hur spelarna rankas i samtliga kategorier. Poängen uppdateras automatiskt i bakgrunden efter varje match.</p>
+            <p>Rankingen uppdateras automatiskt efter varje match. Visar aktiva spelare i truppen.</p>
             <button class="btn-secondary" onclick="renderAllLeaderboards()" style="margin-bottom: 15px;">Uppdatera listor</button>
             
             <div class="leaderboard-grid">
@@ -103,19 +120,19 @@
                     <ul id="lb_elo_1v1"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>2. Liten yta 2v2-4v4</h3>
+                    <h3>2. Liten yta 2v2–4v4 (Målzon)</h3>
                     <ul id="lb_elo_liten"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>3. Medelyta (Målzon)</h3>
+                    <h3>3. Medelyta 5v5–7v7 (Målzon)</h3>
                     <ul id="lb_elo_medel_zon"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>4. Medelyta (Mål)</h3>
+                    <h3>4. Medelyta 5v5–7v7 (Mål)</h3>
                     <ul id="lb_elo_medel_mal"></ul>
                 </div>
                 <div class="leaderboard-box">
-                    <h3>5. Stor yta (Mål)</h3>
+                    <h3>5. Stor yta 8v8–10v10 (Mål)</h3>
                     <ul id="lb_elo_stor"></ul>
                 </div>
             </div>
@@ -123,7 +140,10 @@
     </div>
 
 <script>
+    // Ladda spelardatabas. Äldre sparade spelare utan 'active'-flagga sätts automatiskt till active: true
     let players = JSON.parse(localStorage.getItem('football_players')) || [];
+    players.forEach(p => { if (p.active === undefined) p.active = true; });
+
     let currentMatches = []; 
     let benchedPlayers = []; 
     let sitOutQueue = [];    
@@ -132,7 +152,6 @@
         localStorage.setItem('football_players', JSON.stringify(players));
     }
 
-    // Växla mellan vyer (sidor)
     function switchView(viewName) {
         document.getElementById('viewTraning').classList.remove('active');
         document.getElementById('viewTopplistor').classList.remove('active');
@@ -145,28 +164,41 @@
         } else {
             document.getElementById('viewTopplistor').classList.add('active');
             document.getElementById('navTopplistor').classList.add('active');
-            renderAllLeaderboards(); // Uppdatera listorna direkt när man klickar på fliken
+            renderAllLeaderboards();
         }
     }
 
     function addPlayer() {
         const nameInput = document.getElementById('playerName');
-        const name = nameInput.value.trim();
-        if(!name) return;
+        // Städa bort dubbla mellanslag och trimma
+        const rawName = nameInput.value.trim().replace(/\s+/g, ' ');
+        if(!rawName) return;
 
-        if(players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-            alert("Spelaren finns redan i truppen!");
-            return;
+        // Sök skiftlägesokänsligt i hela historiken (både aktiva och borttagna)
+        const existingPlayer = players.find(p => p.name.toLowerCase() === rawName.toLowerCase());
+
+        if(existingPlayer) {
+            if(existingPlayer.active) {
+                alert(`"${existingPlayer.name}" finns redan i den aktiva truppen! Lägg till en initial (t.ex. "${rawName} M") om det är en ny person.`);
+                return;
+            } else {
+                // Återaktivera spelaren med deras gamla Elo intakt
+                existingPlayer.active = true;
+                existingPlayer.name = rawName; // Uppdatera eventuellt skiftläge till det senast inskrivna
+                alert(`Välkommen tillbaka ${existingPlayer.name}! Tidigare Elo-poäng har återställts.`);
+            }
+        } else {
+            // Skapa helt ny spelare
+            players.push({
+                name: rawName,
+                active: true,
+                elo_1v1: 1000,
+                elo_liten: 1000,
+                elo_medel_zon: 1000,
+                elo_medel_mal: 1000,
+                elo_stor: 1000
+            });
         }
-
-        players.push({
-            name: name,
-            elo_1v1: 1000,
-            elo_liten: 1000,
-            elo_medel_zon: 1000,
-            elo_medel_mal: 1000,
-            elo_stor: 1000
-        });
 
         nameInput.value = '';
         saveToStorage();
@@ -174,18 +206,23 @@
     }
 
     function removePlayer(name) {
-        if(confirm(`Vill du ta bort ${name} från truppen?`)) {
-            players = players.filter(p => p.name !== name);
-            sitOutQueue = sitOutQueue.filter(n => n !== name);
+        if(confirm(`Vill du ta bort ${name} från den aktiva truppen? (Deras Elo sparas i bakgrunden om de läggs till igen).`)) {
+            const playerRef = players.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if(playerRef) {
+                playerRef.active = false; // Dölj från truppen, men radera inte datan
+            }
+            sitOutQueue = sitOutQueue.filter(n => n.toLowerCase() !== name.toLowerCase());
             saveToStorage();
             updateUI();
         }
     }
 
     function updateUI() {
+        const activePlayers = players.filter(p => p.active);
+
         const rosterList = document.getElementById('rosterList');
         rosterList.innerHTML = '';
-        players.forEach(p => {
+        activePlayers.forEach(p => {
             let li = document.createElement('li');
             li.innerHTML = `<span>${p.name}</span> <button class="btn-danger" onclick="removePlayer('${p.name}')">Ta bort</button>`;
             rosterList.appendChild(li);
@@ -193,10 +230,10 @@
 
         const attendanceList = document.getElementById('attendanceList');
         attendanceList.innerHTML = '';
-        if(players.length === 0) {
-            attendanceList.innerHTML = '<p>Inga spelare i truppen än.</p>';
+        if(activePlayers.length === 0) {
+            attendanceList.innerHTML = '<p>Inga aktiva spelare i truppen än.</p>';
         } else {
-            players.forEach(p => {
+            activePlayers.forEach(p => {
                 let div = document.createElement('div');
                 div.style.marginBottom = "5px";
                 div.innerHTML = `<label class="checkbox-label"><input type="checkbox" class="present-checkbox" value="${p.name}" checked> ${p.name}</label>`;
@@ -339,21 +376,21 @@
         currentMatches.splice(matchIndex, 1);
         renderMatches();
         
-        alert("Matchresultat sparat och Elo uppdaterat i bakgrunden!");
+        alert("Matchresultat sparat och Elo uppdaterat!");
     }
 
-    // Rendera alla 5 topplistor på egna sidan
     function renderAllLeaderboards() {
         const categories = ['elo_1v1', 'elo_liten', 'elo_medel_zon', 'elo_medel_mal', 'elo_stor'];
+        const activePlayers = players.filter(p => p.active);
 
         categories.forEach(cat => {
             const lb = document.getElementById(`lb_${cat}`);
             lb.innerHTML = '';
             
-            let sorted = [...players].sort((a,b) => b[cat] - a[cat]);
+            let sorted = [...activePlayers].sort((a,b) => b[cat] - a[cat]);
             
             if(sorted.length === 0) {
-                lb.innerHTML = '<li>Inga spelare än</li>';
+                lb.innerHTML = '<li>Inga aktiva spelare än</li>';
                 return;
             }
 
