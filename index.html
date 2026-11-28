@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fotboll Elo & Kaos-modell</title>
+    <title>Fotboll Elo & Kaos-modell (Rättvis rotation)</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #f4f7f6; color: #333; }
         h1, h2 { color: #111; }
         .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
@@ -15,12 +15,17 @@
         .btn-danger:hover { background: #c82333; }
         .btn-secondary { background: #007bff; }
         .btn-secondary:hover { background: #0056b3; }
-        .team-box { display: flex; gap: 20px; }
-        .team { flex: 1; background: #e9ecef; padding: 15px; border-radius: 6px; }
+        
+        .match-card { background: #e9ecef; padding: 15px; border-radius: 6px; margin-bottom: 15px; border-left: 5px solid #007bff; }
+        .match-teams { display: flex; gap: 15px; margin-bottom: 10px; }
+        .match-team { flex: 1; background: white; padding: 10px; border-radius: 4px; }
+        .match-btns { display: flex; gap: 5px; }
+        .match-btns button { padding: 6px; font-size: 14px; }
+
+        .benched-box { background: #fff3cd; border: 1px solid #ffeeba; padding: 10px; border-radius: 6px; margin-bottom: 15px; color: #856404; }
+
         ul { padding-left: 0; list-style: none; }
         li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
-        .result-btns { display: flex; gap: 10px; margin-top: 15px; }
-        .result-btns button { flex: 1; }
         .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; width: auto; }
     </style>
 </head>
@@ -28,7 +33,7 @@
 
     <h1>Fotboll Elo Tracker</h1>
 
-    <!-- 1. Hantera Hela Truppen -->
+    <!-- 1. Trupphantering -->
     <div class="card">
         <h2>1. Trupphantering</h2>
         <input type="text" id="playerName" placeholder="Ny spelare (namn)...">
@@ -37,41 +42,30 @@
         <ul id="rosterList"></ul>
     </div>
 
-    <!-- 2. Välj vilka som är på träningen idag -->
+    <!-- 2. Dagens Närvaro -->
     <div class="card">
         <h2>2. Dagens Närvaro</h2>
         <p>Bocka i vilka spelare som är med och tränar idag:</p>
         <div id="attendanceList"></div>
     </div>
 
-    <!-- 3. Matchinställningar -->
+    <!-- 3. Parallella Matcher med Rättvis Kö -->
     <div class="card">
-        <h2>3. Starta match</h2>
-        <label>Välj Kategori:</label>
-        <select id="categorySelect" onchange="updateUI()">
-            <option value="elo_1v1">1. Rå 1v1 (Målzon)</option>
-            <option value="elo_liten">2. Liten yta 2v2-4v4 (Målzon)</option>
-            <option value="elo_medel_zon">3. Medelyta 5v5-7v7 (Målzon)</option>
-            <option value="elo_medel_mal">4. Medelyta 5v5-7v7 (11-mannamål)</option>
-            <option value="elo_stor">5. Stor yta 8v8-10v10 (11-mannamål)</option>
+        <h2>3. Matchgenerator (Med rättvis avbytarkö)</h2>
+        <label>Välj Kategori / Spelform:</label>
+        <select id="categorySelect">
+            <option value="elo_1v1" data-sperlag="1">1. Rå 1v1 (1 spelare per lag)</option>
+            <option value="elo_liten" data-sperlag="2">2. Liten yta 2v2 (2 spelare per lag)</option>
+            <option value="elo_liten_3v3" data-sperlag="3">2b. Liten yta 3v3 (3 spelare per lag)</option>
+            <option value="elo_liten_4v4" data-sperlag="4">2c. Liten yta 4v4 (4 spelare per lag)</option>
+            <option value="elo_medel_zon" data-sperlag="5">3. Medelyta 5v5 (5 spelare per lag)</option>
+            <option value="elo_medel_mal" data-sperlag="7">4. Medelyta 7v7 (7 spelare per lag)</option>
         </select>
-        <button class="btn-secondary" onclick="randomizeTeams()">Slumpa lag från närvarande</button>
+        <button class="btn-secondary" onclick="generateAllMatches()">Slumpa fram omgångens matcher</button>
 
-        <div class="team-box" style="margin-top: 15px;">
-            <div class="team">
-                <h3>Lag A</h3>
-                <ul id="teamAList">Klicka på "Slumpa lag"</ul>
-            </div>
-            <div class="team">
-                <h3>Lag B</h3>
-                <ul id="teamBList">Klicka på "Slumpa lag"</ul>
-            </div>
-        </div>
-
-        <div class="result-btns">
-            <button style="background:#007bff;" onclick="recordResult('A')">Lag A Vann</button>
-            <button style="background:#6c757d;" onclick="recordResult('Oavgjort')">Oavgjort</button>
-            <button style="background:#dc3545;" onclick="recordResult('B')">Lag B Vann</button>
+        <div id="benchedContainer"></div>
+        <div id="activeMatchesContainer" style="margin-top: 10px;">
+            <p>Klicka på "Slumpa fram omgångens matcher" för att starta.</p>
         </div>
     </div>
 
@@ -83,8 +77,9 @@
 
 <script>
     let players = JSON.parse(localStorage.getItem('football_players')) || [];
-    let currentTeamA = [];
-    let currentTeamB = [];
+    let currentMatches = []; 
+    let benchedPlayers = []; // Håller reda på vilka som står över i denna omgång
+    let sitOutQueue = [];    // Kö-ordning för att garantera att alla får stå över i tur och ordning
 
     function saveToStorage() {
         localStorage.setItem('football_players', JSON.stringify(players));
@@ -95,7 +90,6 @@
         const name = nameInput.value.trim();
         if(!name) return;
 
-        // Kolla om spelaren redan finns
         if(players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
             alert("Spelaren finns redan i truppen!");
             return;
@@ -118,13 +112,13 @@
     function removePlayer(name) {
         if(confirm(`Vill du ta bort ${name} från truppen?`)) {
             players = players.filter(p => p.name !== name);
+            sitOutQueue = sitOutQueue.filter(n => n !== name);
             saveToStorage();
             updateUI();
         }
     }
 
     function updateUI() {
-        // 1. Rendera truppen med ta bort-knapp
         const rosterList = document.getElementById('rosterList');
         rosterList.innerHTML = '';
         players.forEach(p => {
@@ -133,7 +127,6 @@
             rosterList.appendChild(li);
         });
 
-        // 2. Rendera närvarolistan (checkboxar)
         const attendanceList = document.getElementById('attendanceList');
         attendanceList.innerHTML = '';
         if(players.length === 0) {
@@ -150,41 +143,120 @@
         renderLeaderboard();
     }
 
-    function randomizeTeams() {
-        // Hämta endast de spelare som är i truppen OCH har rutan för närvaro ikryssad
+    function generateAllMatches() {
         const checkboxes = document.querySelectorAll('.present-checkbox:checked');
-        let presentPlayers = Array.from(checkboxes).map(cb => {
-            return players.find(p => p.name === cb.value);
+        let presentPlayerNames = Array.from(checkboxes).map(cb => cb.value);
+
+        const select = document.getElementById('categorySelect');
+        const selectedOption = select.options[select.selectedIndex];
+        const groupSize = parseInt(selectedOption.getAttribute('data-sperlag')); // t.ex. 1 för 1v1
+        const playersPerMatch = groupSize * 2;
+
+        if(presentPlayerNames.length < playersPerMatch) {
+            alert(`Du behöver minst ${playersPerMatch} närvarande spelare för denna spelform!`);
+            return;
+        }
+
+        // 1. Städa upp kön så den bara innehåller spelare som är närvarande idag
+        sitOutQueue = sitOutQueue.filter(name => presentPlayerNames.includes(name));
+        // Lägg till nya närvarande spelare som inte är med i kön än
+        presentPlayerNames.forEach(name => {
+            if(!sitOutQueue.includes(name)) sitOutQueue.push(name);
         });
 
-        if(presentPlayers.length < 2) {
-            alert("Välj minst 2 närvarande spelare för att slumpa lag!");
-            return;
+        // 2. Räkna ut hur många som får plats i matcherna kontra hur många som måste stå över
+        let totalPresent = presentPlayerNames.length;
+        let remainder = totalPresent % playersPerMatch;
+
+        benchedPlayers = [];
+        let activeMatchPlayersNames = [...presentPlayerNames];
+
+        if (remainder > 0) {
+            // Plocka ut de spelare som står på tur att vila från början av kön
+            benchedPlayers = sitOutQueue.slice(0, remainder);
+            
+            // Flytta de som vilar till slutet av kön så de är garanterade att spela nästa gång
+            for(let name of benchedPlayers) {
+                sitOutQueue = sitOutQueue.filter(n => n !== name);
+                sitOutQueue.push(name);
+            }
+
+            // De som ska spela är alla närvarande minus de som vilar
+            activeMatchPlayersNames = presentPlayerNames.filter(name => !benchedPlayers.includes(name));
         }
 
-        const category = document.getElementById('categorySelect').value;
-
-        // Blanda närvarande spelare
-        let shuffled = [...presentPlayers].sort(() => 0.5 - Math.random());
-        let mid = Math.ceil(shuffled.length / 2);
+        // 3. Slumpa lag för de som ska spela
+        let activePlayersObjects = activeMatchPlayersNames.map(name => players.find(p => p.name === name));
+        let shuffled = [...activePlayersObjects].sort(() => 0.5 - Math.random());
         
-        currentTeamA = shuffled.slice(0, mid);
-        currentTeamB = shuffled.slice(mid);
+        currentMatches = [];
+        for (let i = 0; i < shuffled.length; i += playersPerMatch) {
+            let matchPlayers = shuffled.slice(i, i + playersPerMatch);
+            let teamA = matchPlayers.slice(0, groupSize);
+            let teamB = matchPlayers.slice(groupSize, playersPerMatch);
 
-        document.getElementById('teamAList').innerHTML = currentTeamA.map(p => `<li>${p.name} <small>(${p[category]} Elo)</small></li>`).join('');
-        document.getElementById('teamBList').innerHTML = currentTeamB.map(p => `<li>${p.name} <small>(${p[category]} Elo)</small></li>`).join('');
+            currentMatches.push({
+                id: currentMatches.length + 1,
+                teamA: teamA,
+                teamB: teamB
+            });
+        }
+
+        renderMatches();
     }
 
-    function recordResult(result) {
-        if(currentTeamA.length === 0 || currentTeamB.length === 0) {
-            alert("Slumpa lag först!");
+    function renderMatches() {
+        const benchedContainer = document.getElementById('benchedContainer');
+        benchedContainer.innerHTML = '';
+        if(benchedPlayers.length > 0) {
+            benchedContainer.innerHTML = `
+                <div class="benched-box">
+                    <strong>Vilar denna omgång (står i kö till nästa):</strong> ${benchedPlayers.join(', ')}
+                </div>
+            `;
+        }
+
+        const container = document.getElementById('activeMatchesContainer');
+        container.innerHTML = '';
+
+        if(currentMatches.length === 0) {
+            container.innerHTML = '<p>Inga aktiva matcher.</p>';
             return;
         }
 
         const category = document.getElementById('categorySelect').value;
 
-        let eloA = currentTeamA.map(p => p[category]);
-        let eloB = currentTeamB.map(p => p[category]);
+        currentMatches.forEach((match, index) => {
+            let div = document.createElement('div');
+            div.className = 'match-card';
+            div.innerHTML = `
+                <strong>Match ${index + 1}</strong>
+                <div class="match-teams">
+                    <div class="match-team">
+                        <strong>Lag A:</strong>
+                        <ul>${match.teamA.map(p => `<li>${p.name} <small>(${p[category]})</small></li>`).join('')}</ul>
+                    </div>
+                    <div class="match-team">
+                        <strong>Lag B:</strong>
+                        <ul>${match.teamB.map(p => `<li>${p.name} <small>(${p[category]})</small></li>`).join('')}</ul>
+                    </div>
+                </div>
+                <div class="match-btns">
+                    <button style="background:#007bff;" onclick="recordMatchResult(${index}, 'A')">Lag A Vann</button>
+                    <button style="background:#6c757d;" onclick="recordMatchResult(${index}, 'Oavgjort')">Oavgjort</button>
+                    <button style="background:#dc3545;" onclick="recordMatchResult(${index}, 'B')">Lag B Vann</button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function recordMatchResult(matchIndex, result) {
+        const match = currentMatches[matchIndex];
+        const category = document.getElementById('categorySelect').value;
+
+        let eloA = match.teamA.map(p => p[category]);
+        let eloB = match.teamB.map(p => p[category]);
 
         const snittA = eloA.reduce((a,b)=>a+b,0) / eloA.length;
         const snittB = eloB.reduce((a,b)=>a+b,0) / eloB.length;
@@ -199,19 +271,23 @@
         const forandringA = Math.round(kFaktor * (utfallA - forvantatA));
         const forandringB = Math.round(kFaktor * (utfallB - forvantatB));
 
-        currentTeamA.forEach(p => {
+        match.teamA.forEach(p => {
             let playerRef = players.find(x => x.name === p.name);
             playerRef[category] += forandringA;
         });
 
-        currentTeamB.forEach(p => {
+        match.teamB.forEach(p => {
             let playerRef = players.find(x => x.name === p.name);
             playerRef[category] += forandringB;
         });
 
         saveToStorage();
-        alert(`Match sparad!\nLag A ändring: ${forandringA > 0 ? '+' : ''}${forandringA}\nLag B ändring: ${forandringB > 0 ? '+' : ''}${forandringB}`);
-        randomizeTeams(); // Slumpa nästa runda direkt på de som är närvarande
+        
+        currentMatches.splice(matchIndex, 1);
+        renderMatches();
+        renderLeaderboard();
+        
+        alert("Matchresultat sparat och Elo uppdaterat!");
     }
 
     function renderLeaderboard() {
@@ -228,7 +304,6 @@
         });
     }
 
-    // Starta upp
     updateUI();
 </script>
 
