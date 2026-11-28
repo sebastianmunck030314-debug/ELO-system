@@ -11,40 +11,51 @@
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; }
         button { background: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
         button:hover { background: #218838; }
+        .btn-danger { background: #dc3545; width: auto; padding: 2px 8px; font-size: 12px; margin-left: 10px; }
+        .btn-danger:hover { background: #c82333; }
         .btn-secondary { background: #007bff; }
         .btn-secondary:hover { background: #0056b3; }
         .team-box { display: flex; gap: 20px; }
         .team { flex: 1; background: #e9ecef; padding: 15px; border-radius: 6px; }
-        ul { padding-left: 20px; }
+        ul { padding-left: 0; list-style: none; }
+        li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
         .result-btns { display: flex; gap: 10px; margin-top: 15px; }
         .result-btns button { flex: 1; }
+        .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; width: auto; }
     </style>
 </head>
 <body>
 
     <h1>Fotboll Elo Tracker</h1>
 
-    <!-- 1. Hantera Spelare -->
+    <!-- 1. Hantera Hela Truppen -->
     <div class="card">
-        <h2>1. Lägg till spelare</h2>
-        <input type="text" id="playerName" placeholder="Spelarens namn...">
-        <button onclick="addPlayer()">Lägg till spelare</button>
-        <h3>Aktiva spelare i truppen:</h3>
-        <ul id="playerList"></ul>
+        <h2>1. Trupphantering</h2>
+        <input type="text" id="playerName" placeholder="Ny spelare (namn)...">
+        <button onclick="addPlayer()">Lägg till i truppen</button>
+        <h3>Alla spelare i truppen:</h3>
+        <ul id="rosterList"></ul>
     </div>
 
-    <!-- 2. Matchinställningar -->
+    <!-- 2. Välj vilka som är på träningen idag -->
     <div class="card">
-        <h2>2. Starta match</h2>
+        <h2>2. Dagens Närvaro</h2>
+        <p>Bocka i vilka spelare som är med och tränar idag:</p>
+        <div id="attendanceList"></div>
+    </div>
+
+    <!-- 3. Matchinställningar -->
+    <div class="card">
+        <h2>3. Starta match</h2>
         <label>Välj Kategori:</label>
-        <select id="categorySelect">
+        <select id="categorySelect" onchange="updateUI()">
             <option value="elo_1v1">1. Rå 1v1 (Målzon)</option>
             <option value="elo_liten">2. Liten yta 2v2-4v4 (Målzon)</option>
             <option value="elo_medel_zon">3. Medelyta 5v5-7v7 (Målzon)</option>
             <option value="elo_medel_mal">4. Medelyta 5v5-7v7 (11-mannamål)</option>
             <option value="elo_stor">5. Stor yta 8v8-10v10 (11-mannamål)</option>
         </select>
-        <button class="btn-secondary" onclick="randomizeTeams()">Slumpa lag</button>
+        <button class="btn-secondary" onclick="randomizeTeams()">Slumpa lag från närvarande</button>
 
         <div class="team-box" style="margin-top: 15px;">
             <div class="team">
@@ -64,15 +75,13 @@
         </div>
     </div>
 
-    <!-- 3. Topplista -->
+    <!-- 4. Topplista -->
     <div class="card">
-        <h2>3. Elo-Topplista</h2>
-        <button onclick="renderLeaderboard()">Uppdatera tabell</button>
-        <ul id="leaderboard" style="margin-top: 10px;"></ul>
+        <h2>4. Elo-Topplista</h2>
+        <ul id="leaderboard"></ul>
     </div>
 
 <script>
-    // Lokal databas i webbläsaren
     let players = JSON.parse(localStorage.getItem('football_players')) || [];
     let currentTeamA = [];
     let currentTeamB = [];
@@ -85,6 +94,12 @@
         const nameInput = document.getElementById('playerName');
         const name = nameInput.value.trim();
         if(!name) return;
+
+        // Kolla om spelaren redan finns
+        if(players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+            alert("Spelaren finns redan i truppen!");
+            return;
+        }
 
         players.push({
             name: name,
@@ -100,31 +115,64 @@
         updateUI();
     }
 
+    function removePlayer(name) {
+        if(confirm(`Vill du ta bort ${name} från truppen?`)) {
+            players = players.filter(p => p.name !== name);
+            saveToStorage();
+            updateUI();
+        }
+    }
+
     function updateUI() {
-        const list = document.getElementById('playerList');
-        list.innerHTML = '';
+        // 1. Rendera truppen med ta bort-knapp
+        const rosterList = document.getElementById('rosterList');
+        rosterList.innerHTML = '';
         players.forEach(p => {
             let li = document.createElement('li');
-            li.textContent = p.name;
-            list.appendChild(li);
+            li.innerHTML = `<span>${p.name}</span> <button class="btn-danger" onclick="removePlayer('${p.name}')">Ta bort</button>`;
+            rosterList.appendChild(li);
         });
+
+        // 2. Rendera närvarolistan (checkboxar)
+        const attendanceList = document.getElementById('attendanceList');
+        attendanceList.innerHTML = '';
+        if(players.length === 0) {
+            attendanceList.innerHTML = '<p>Inga spelare i truppen än.</p>';
+        } else {
+            players.forEach(p => {
+                let div = document.createElement('div');
+                div.style.marginBottom = "5px";
+                div.innerHTML = `<label class="checkbox-label"><input type="checkbox" class="present-checkbox" value="${p.name}" checked> ${p.name}</label>`;
+                attendanceList.appendChild(div);
+            });
+        }
+
         renderLeaderboard();
     }
 
     function randomizeTeams() {
-        if(players.length < 2) {
-            alert("Lägg till minst 2 spelare först!");
+        // Hämta endast de spelare som är i truppen OCH har rutan för närvaro ikryssad
+        const checkboxes = document.querySelectorAll('.present-checkbox:checked');
+        let presentPlayers = Array.from(checkboxes).map(cb => {
+            return players.find(p => p.name === cb.value);
+        });
+
+        if(presentPlayers.length < 2) {
+            alert("Välj minst 2 närvarande spelare för att slumpa lag!");
             return;
         }
-        // Blanda spelare kopia
-        let shuffled = [...players].sort(() => 0.5 - Math.random());
+
+        const category = document.getElementById('categorySelect').value;
+
+        // Blanda närvarande spelare
+        let shuffled = [...presentPlayers].sort(() => 0.5 - Math.random());
         let mid = Math.ceil(shuffled.length / 2);
         
         currentTeamA = shuffled.slice(0, mid);
         currentTeamB = shuffled.slice(mid);
 
-        document.getElementById('teamAList').innerHTML = currentTeamA.map(p => `<li>${p.name} (${p.elo_1v1})</li>`).join('');
-        document.getElementById('teamBList').innerHTML = currentTeamB.map(p => `<li>${p.name} (${p.elo_1v1})</li>`).join('');
+        document.getElementById('teamAList').innerHTML = currentTeamA.map(p => `<li>${p.name} <small>(${p[category]} Elo)</small></li>`).join('');
+        document.getElementById('teamBList').innerHTML = currentTeamB.map(p => `<li>${p.name} <small>(${p[category]} Elo)</small></li>`).join('');
     }
 
     function recordResult(result) {
@@ -135,7 +183,6 @@
 
         const category = document.getElementById('categorySelect').value;
 
-        // Hämta Elo för respektive lag i vald kategori
         let eloA = currentTeamA.map(p => p[category]);
         let eloB = currentTeamB.map(p => p[category]);
 
@@ -152,7 +199,6 @@
         const forandringA = Math.round(kFaktor * (utfallA - forvantatA));
         const forandringB = Math.round(kFaktor * (utfallB - forvantatB));
 
-        // Uppdatera spelare
         currentTeamA.forEach(p => {
             let playerRef = players.find(x => x.name === p.name);
             playerRef[category] += forandringA;
@@ -164,8 +210,8 @@
         });
 
         saveToStorage();
-        alert(`Match sparad! Lag A ändring: ${forandringA > 0 ? '+' : ''}${forandringA}, Lag B ändring: ${forandringB > 0 ? '+' : ''}${forandringB}`);
-        randomizeTeams(); // Slumpa nästa
+        alert(`Match sparad!\nLag A ändring: ${forandringA > 0 ? '+' : ''}${forandringA}\nLag B ändring: ${forandringB > 0 ? '+' : ''}${forandringB}`);
+        randomizeTeams(); // Slumpa nästa runda direkt på de som är närvarande
     }
 
     function renderLeaderboard() {
@@ -173,17 +219,16 @@
         const lb = document.getElementById('leaderboard');
         lb.innerHTML = '';
         
-        // Sortera efter vald kategori
         let sorted = [...players].sort((a,b) => b[category] - a[category]);
         
         sorted.forEach((p, index) => {
             let li = document.createElement('li');
-            li.textContent = `${index + 1}. ${p.name} - ${p.p?.[category] || p[category]} Elo`;
+            li.innerHTML = `<span>${index + 1}. ${p.name}</span> <strong>${p[category]} Elo</strong>`;
             lb.appendChild(li);
         });
     }
 
-    // Init vid laddning
+    // Starta upp
     updateUI();
 </script>
 
